@@ -1,0 +1,33 @@
+# Private: holds your Wi-Fi password. Copy wifi_settings.example.h to make it.
+robot_wifi/wifi_settings.h
+
+# Build output
+build/
+*.hex
+*.elf
+*.bin
+*.map
+*.eep
+
+# Backup copies made before each edit (name.bak-YYYYMMDD-tag)
+*.bak-*
+
+# Hiwonder's own files: make your own backup, never publish theirs
+backup/*.bin
+backup/*.zip
+
+# Photos taken by the car's camera (may show people)
+control_panel/photos/
+robot_face/test_photo.jpg
+
+# Built app and its log
+ble_bridge/CarLink.app/
+ble_bridge/*.log
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
