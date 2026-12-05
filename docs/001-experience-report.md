@@ -8,8 +8,8 @@ We took a Hiwonder miniAuto car with the AI screen module and, in three days, ma
 drive from a phone's web browser over the module's own Wi-Fi. No app, no cable, no
 computer. The car also drives itself, brakes for obstacles and has a friendly face.
 Children are around this car, so safety came first. This report says what went well,
-what was hard, and what would help the next school. We are sharing everything we made
-as open source.
+what was hard, and what would help the next school. Everything we made is open source:
+https://github.com/wolfganggermain1/miniauto-wifi-drive
 
 ## What we built
 
@@ -164,8 +164,8 @@ Thank you to Hiwonder for a kit that a school can really build on.
 
 ---
 
-*The programs and the full documents are in the project repository: wiring, how to
-build, how it works, safety checks, troubleshooting and the review record.*
+*The programs and the full documents (wiring, how to build, how it works, safety
+checks, troubleshooting and the review record) are at https://github.com/wolfganggermain1/miniauto-wifi-drive*
 
 *This report was written by Mr Germain's AI agent (Claude) from the project's
 working notes. Mr Germain did every test on the real car.*

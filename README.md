@@ -44,16 +44,17 @@ Children are around this car, so most of the work went into stopping, not going.
 Full steps, with the traps we fell into, are in
 [docs/003-build-and-flash.md](docs/003-build-and-flash.md). In short:
 
-1. **Back up the module's original firmware** (once), so you can always go back.
-2. **Choose a Wi-Fi password:** copy `robot_wifi/wifi_settings.example.h` to
+1. **Get the code:** `git clone https://github.com/wolfganggermain1/miniauto-wifi-drive.git`
+2. **Back up the module's original firmware** (once), so you can always go back.
+3. **Choose a Wi-Fi password:** copy `robot_wifi/wifi_settings.example.h` to
    `robot_wifi/wifi_settings.h` and put your own password in it.
-3. **Switch the car's battery off.** Every upload is done with the battery off.
-4. Load `car_control` onto the Arduino Uno.
-5. Load `robot_wifi` onto the screen module (use the USB-C socket that shows up as
+4. **Switch the car's battery off.** Every upload is done with the battery off.
+5. Load `car_control` onto the Arduino Uno.
+6. Load `robot_wifi` onto the screen module (use the USB-C socket that shows up as
    `usbmodem`, not `usbserial`).
-6. **Lift the car so the wheels are in the air.** Switch the battery on. Join the
+7. **Lift the car so the wheels are in the air.** Switch the battery on. Join the
    Wi-Fi `miniAuto` on a phone and open `http://192.168.4.1`.
-7. Do the checks in [docs/005-safety-and-testing.md](docs/005-safety-and-testing.md).
+8. Do the checks in [docs/005-safety-and-testing.md](docs/005-safety-and-testing.md).
    Only then put it on the floor.
 
 ## How it fits together

@@ -24,6 +24,18 @@ uses its timer, so keep that one, or re-check the gripper if you change it.
 
 ## One-time set-up
 
+Get the code, and work from inside its folder:
+
+```bash
+git clone https://github.com/wolfganggermain1/miniauto-wifi-drive.git
+```
+
+```bash
+cd miniauto-wifi-drive
+```
+
+Then the build tools:
+
 ```bash
 arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
 ```
