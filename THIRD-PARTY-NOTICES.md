@@ -12,7 +12,7 @@ author at hiwonder.com, with no licence text).
 | File | Where it comes from |
 |---|---|
 | `car_control/Ultrasound.cpp`, `car_control/Ultrasound.h` | Hiwonder's driver for their ultrasonic sensor, as supplied in `app_control`. One line was changed and is marked in the file (a failed read now returns 0 instead of a leftover value). |
-| `car_control/car_control.ino` | Our program. The pin numbers, the battery formula and the functions `PWM_Out` and `Motors_Set` follow Hiwonder's `app_control.ino` (with two fixes, listed at the top of the file). `Velocity_Controller` keeps Hiwonder's name but its maths was rewritten. |
+| `car_control/car_control.ino` | Our program. The pin numbers, the battery formula and the functions `PWM_Out` and `Motors_Set` follow Hiwonder's `app_control.ino` (with two fixes, listed at the top of the file). `Velocity_Controller` keeps Hiwonder's name but its maths was rewritten. (On the `follow-line` branch: the line sensor's address, register and bit meaning were taken from Hiwonder's miniAuto lesson 6.7, "Line Following". The code that reads it is ours.) |
 
 These Hiwonder parts are included, with credit, so that the car program builds as
 it stands. **They remain Hiwonder's and are not covered by this repository's MIT
@@ -43,6 +43,11 @@ Each is under its own licence:
 - Arduino core for ESP32 4.0.0 (LGPL 2.1), built on Espressif's ESP-IDF and
   esp32-camera (Apache 2.0)
 - pyserial, for the small Python helpers (BSD 3-Clause)
+- Playwright, only for the page tests in `tools/page-tests/` (Apache 2.0)
+
+The host tests in `tools/host-sim/` build `car_control/Ultrasound.cpp` (Hiwonder's,
+see above) from where it already is. They add no Hiwonder file. The stand-in headers
+in `tools/host-sim/uno/stub/` are ours: they are not copies of the Arduino headers.
 
 ## Names
 

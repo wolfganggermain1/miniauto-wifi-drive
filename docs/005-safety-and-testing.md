@@ -3,6 +3,11 @@
 Children are around this car. This page is the list of what keeps them safe, how to
 check it, and what has and has not been checked so far.
 
+> **On the `follow-line` branch.** This copy adds the rules and checks for Follow line
+> and the new phone page. That code has been reviewed and tested on a computer only.
+> **None of its checks has been done on the car.** They are listed apart, under
+> "Follow line and the new page: checks", each marked NOT DONE YET.
+
 ## Before anyone drives
 
 1. **Wheels in the air** for the first run after any change to the code or the wiring.
@@ -38,6 +43,21 @@ under "Known limits" further down.
 | Speed is capped in the module. | Whatever a phone asks for is cut to `MAX_SPEED`. |
 | The Wi-Fi is closed. | WPA2 with your own password, at most 4 phones, no internet. |
 | The camera is off unless a photo is being taken. The microphone is never read. | `robot_wifi` switches the camera on for one photo, then off. |
+
+**Added on the `follow-line` branch (written and reviewed, not yet seen on the car):**
+
+| Rule | How |
+|---|---|
+| Follow line warns first. | Three beeps over three seconds, standing still, before it moves. |
+| Follow line is slow and short. | 28 % straight, 20 % steering, no wheel above 34 %. 3 minutes at most. It will not start below 6.8 V. |
+| Follow line stops for something in front. | Avoid brake on or off: closer than 20 cm stops the wheels at once, turn included. Still not clear past 30 cm after 1 s: the run ends, so it never drives off later by surprise. It will not start with something in front. |
+| Follow line stops when it cannot see ahead. | No distance reading: the wheels stop at once. None for 0.6 s: the run ends. |
+| Follow line stops when it loses the line. | No proper line for 1 s, or the line sensor silent for 0.3 s or failing again and again: it ends. A failed read never makes it turn. |
+| Follow line stops at an end mark, when lifted, and at an edge. | All four probes dark: straight on at 20 %, no turn, for at most 0.3 s, then it ends. A lifted car's wheels turn slowly for at most 0.3 s. Dark that flickers ends as "line lost" within about a second. |
+| Phone-started Follow line needs a phone. | It stops 5 s after the last phone has gone, and if the module goes quiet for about a second. |
+| Driving by hand takes over from Follow line too. | Any drive command ends self-driving and Follow line. The red STOP ends both. Starting one mode ends the other. |
+| STOP is always the next thing the page sends. | A STOP goes to the front, cuts short whatever request is in flight, and no other stop request can sit ahead of it. |
+| The page does not say "Stopped." unless the car was answering. | If the module took the STOP but the car is not answering it: "STOP not confirmed: use the car's switch." |
 
 One thing to know: tapping the module's screen shows the Wi-Fi password for 10
 seconds, so anyone standing at the car can join. That was asked for. If you do not
@@ -86,6 +106,91 @@ Clear space, an adult at the switch.
 - [ ] A second phone's STOP stops the car while the first is holding.
 - [ ] A photo being taken on one phone does not delay STOP on another.
 
+### E. Follow line and the new page: checks
+
+**Every check in this section is NOT DONE YET.** Nothing here has been tried on the
+car, on a real phone or in Safari. Do them in this order. Stop at the first one that
+fails and write down what the car did.
+
+The distance sensor matters in Follow line. With less than 30 cm clear in front, or
+with the sensor pointing at nothing it can read, the wheels will not turn. Point the
+car at open space, more than 30 cm clear.
+
+**E1. The line sensor, before anything drives.** Wheels off the ground. USB cable to
+the Uno, serial monitor at 9600.
+
+- [ ] NOT DONE YET. Send `L|2$`. `L 0 xxxx` comes four times a second. `----` means
+      nothing answers at `0x78`: stop here and check the plug and the address.
+- [ ] NOT DONE YET. Slide black tape under each probe in turn. The matching digit
+      becomes 1, the left probe first. All 0 on white. All 1 held in the air. If left
+      and right are swapped, set `LINE_SIDE = -1`. If the digits are the wrong way up
+      or dead, turn the small screw on the sensor.
+
+**E2. Wheels in the air.** Prop the car on a block so the wheels turn freely but the
+sensor still sits a few millimetres above a white sheet, with a strip of tape under
+the two middle probes. Clear space in front.
+
+- [ ] NOT DONE YET. Send `L|1$` on the Uno's USB cable. `L 1 0110`, three beeps a
+      second apart with the wheels still, a high beep, then the wheels turn forward.
+- [ ] NOT DONE YET. Move the tape left: the wheels try to turn the car left. Move it
+      right: right.
+- [ ] NOT DONE YET. Pull the tape away: forward drive stops at once, and after 1 s
+      `L 3 0000 lost`. `L|0$` or `M|90|0|0$` stops it at any time.
+- [ ] NOT DONE YET. Start again. Hold a hand 10 cm in front of the distance sensor:
+      the wheels stop at once, turning too. Take it away within a second: it carries
+      on. Leave it there: after about 1 s `L 0 xxxx blocked`, and it does not move when
+      the hand goes.
+- [ ] NOT DONE YET. Start again. Unplug the distance sensor: the wheels stop, and
+      `L 0 xxxx blind` comes within about 0.6 s.
+- [ ] NOT DONE YET. Start again. Slide tape across all four probes: the wheels go
+      straight on slowly, no turn, and stop after about 0.3 s with `L 0 1111 end`.
+- [ ] NOT DONE YET. Start again. Lift the propped car so the sensor sees nothing: the
+      wheels turn slowly for at most 0.3 s, then stop.
+
+**E3. Table edge.** Only after E2 has passed. An adult's hand ready under the edge.
+The car on a line that runs to the edge of a table.
+
+- [ ] NOT DONE YET. It stops before its front wheels reach the edge. Measure how far
+      it travels after all four probes go dark. Do not put the car on a table for any
+      other reason until this has passed.
+- [ ] NOT DONE YET. A crossing taped across the track: write down whether the car
+      passes it or stops on it with `end`. Either is safe.
+
+Change `LINE_ALL_MS` only on the strength of these two measurements, and never above
+what the edge check allows.
+
+**E4. The page, on a real phone, wheels in the air.**
+
+- [ ] NOT DONE YET. The page opens. The strip goes green, "Ready", with "Car
+      connected". The STOP bar is at the bottom and stays there while scrolling.
+- [ ] NOT DONE YET. Hold an arrow: "You are driving", the wheels turn. Let go: they
+      stop. Nothing on the page moves.
+- [ ] NOT DONE YET. Every check in section B again with this build: the old controls
+      must all still work from the new page.
+- [ ] NOT DONE YET. Tap Follow line with the car on the tape: "Starting…", three
+      beeps, then "Following the line" and the wheels turn. Tap it again: they stop,
+      "Line following stopped.".
+- [ ] NOT DONE YET. Start it again and press the bottom STOP: the wheels stop,
+      "Stopped.". Again with the STOP in the middle of the arrows.
+- [ ] NOT DONE YET. Start it with no tape: "Line lost. Put the car on the line.".
+      With the line sensor unplugged: "Line sensor not found.". With a hand in front:
+      "Something is in the way.".
+- [ ] NOT DONE YET. Start self-driving, then tap Follow line: self-driving ends and
+      the line check starts. Only one button is lit. Then the other way round.
+- [ ] NOT DONE YET. Follow line started from the phone, then lock the phone: the
+      wheels stop about 5 seconds later.
+- [ ] NOT DONE YET. While following, switch the car off: the strip goes red, "No car".
+- [ ] NOT DONE YET. On the smallest phone to hand, with the browser's bars showing:
+      the three mode buttons are fully above the STOP bar. Held sideways: arrows on
+      the left, nothing cut off.
+- [ ] NOT DONE YET. The same on an iPhone (Safari) and on an Android phone.
+
+**E5. On the floor.** Clear space, an adult at the switch, started from the phone.
+
+- [ ] NOT DONE YET. On a taped track it follows a curve and a right-angle corner, and
+      stops at the end mark with "End of the line.".
+- [ ] NOT DONE YET. It stops for a foot put on the line in front of it.
+
 ## What has been checked, and what has not
 
 Honest state on 5 December 2026.
@@ -114,6 +219,27 @@ Honest state on 5 December 2026.
 - The avoid brake check in B, and the floor checks in C, with the reviewed build.
 - Whether the gripper stays steady with the motors running. If it twitches then,
   look for stray `R` lines in the car's reports: that would be noise on pin D2.
+
+**Follow line and the new page (the `follow-line` branch): nothing checked on the car**
+
+State on 6 December 2026. The code has not been loaded onto either board.
+
+| What | State |
+|---|---|
+| Both programs build | Done (on a computer). |
+| Three review rounds | Done. See [008](008-review-record.md). |
+| The page in a browser against a pretend car: 624 checks | Done, Chromium only. `tools/page-tests/`. |
+| The car program against a pretend bus and clock: 114 checks | Done. `tools/host-sim/`. |
+| The module's decision code on a computer: 33 checks | Done. `tools/host-sim/`. |
+| E1. The line sensor answers at `0x78` and its bits are the right way round | NOT DONE YET |
+| E2. Wheels in the air: start, steering, line lost, obstacle, blind, all dark, lifted | NOT DONE YET |
+| E3. Table edge and crossing | NOT DONE YET |
+| E4. The new page on a real phone, iPhone and Android; all of section B again | NOT DONE YET |
+| E5. Follow line on the floor | NOT DONE YET |
+| The `Y` write reaching the real module; the reason shown on the page | NOT DONE YET |
+| The module's new code in its real tasks, with real Wi-Fi | NOT DONE YET |
+| Two real phones with the new page ("Another phone is driving") | NOT DONE YET |
+| Old browsers (iOS 12 to 14): only the fallbacks in the source were checked | NOT DONE YET |
 
 ## Known limits
 
@@ -168,9 +294,41 @@ are. Know them before you rely on the car.
 - There is no checksum on the commands between the module and the car.
 - The USB test command `DRIVE` ignores the STOP count. It is for the bench only.
 
+**Follow line** (on the `follow-line` branch; from the review, not from the car)
+
+- **The line sensor's address and bit order come from Hiwonder's lesson material.**
+  They have not been confirmed on this car. Check E1 first.
+- **The 0.3 s all-dark time is a guess until it is measured.** It has to be long
+  enough for a crossing and short enough for a table edge. All four dark: straight on
+  at 20 % for at most 0.3 s. A wider crossing ends the run, which is safe.
+- **Do not rely on it at a drop.** The line sensor is not a cliff sensor. The edge
+  stop is a side effect of "all four dark", and it is untested.
+- The obstacle stop looks straight ahead only, like the sensor. Something low on the
+  line, or beside the car on a bend, is not seen.
+- Nothing within 4 m counts as "clear", so it keeps going when it faces open floor.
+- The battery is checked once, at the end of the 3-second check, not during the run.
+- A run started at the car (USB or radio) is not tied to a phone. It ends by its own
+  rules, after 3 minutes at most.
+- The reason for a stop reaches the page only when both boards have the new programs.
+- The speeds (28 %, 20 %, turn 14 and 30) and `LINE_SIDE` are first values. Expect to
+  tune them on the track.
+
+**The new page**
+
+- Tried in headless Chromium only. Safari, real fingers and real Wi-Fi delay are
+  untried.
+- When the phone loses the Wi-Fi completely, the mode buttons keep their last look.
+  The strip says "No car" and the arrows dim.
+- An older module answers `/l` with "not found". The browser cannot tell that from
+  a lost answer. So the page decides from the status whether the module has Follow
+  line, and sends no `/l` to one that has not.
+
 The complete lists, point by point, are in
 [review/round1-4-fixes.md](review/round1-4-fixes.md) and
-[review/round3-changes.md](review/round3-changes.md).
+[review/round3-changes.md](review/round3-changes.md). For Follow line and the new
+page: [review/follow-line-1-review.md](review/follow-line-1-review.md),
+[review/follow-line-2-review.md](review/follow-line-2-review.md) and
+[review/follow-line-3-final-check.md](review/follow-line-3-final-check.md).
 
 ## If you change the code
 

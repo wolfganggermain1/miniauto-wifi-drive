@@ -14,6 +14,9 @@ first; come here when you want to know exactly why a line of code is the way it 
 | [round2-2-adversary-and-fixes.md](round2-2-adversary-and-fixes.md) | Round 2: the adversary's verdicts and what was changed. |
 | [round3-changes.md](round3-changes.md) | What was changed after the round-2 referee said "not yet". |
 | [gripper-twitch-fix.md](gripper-twitch-fix.md) | The separate short review of the gripper fix. |
+| [follow-line-1-review.md](follow-line-1-review.md) | Follow line and the new page, round 1: 59 points, 31 real, 1 critical. What was found and how each was fixed. |
+| [follow-line-2-review.md](follow-line-2-review.md) | Follow line and the new page, round 2: 19 points, 12 real, 2 medium. |
+| [follow-line-3-final-check.md](follow-line-3-final-check.md) | Follow line and the new page: the final check. 3 low side effects, fixed. |
 
 Things to know when reading them:
 
@@ -30,3 +33,8 @@ Things to know when reading them:
   were not saved as files. Their outcome is in the review record: round 2 "not yet"
   (two medium points), round 3 "pass".
 - "skool review" is the name of the three-part review method.
+- The three `follow-line-` files are from the review of 6 December 2026. They are
+  summaries written from the reviewers' papers, not the papers themselves: one file
+  per round, with the ruling and the fix for every real point. In them A is the car
+  program, B the module program and C the page; the same numbers are in the code
+  comments. That code has not been loaded onto the car.

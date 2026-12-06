@@ -99,6 +99,90 @@ point: the queue was made bigger so a long line cannot be cut). Loaded, checked,
 and confirmed on the car: the twitch is gone. A side benefit: reports no longer
 hold up the main loop, so the wheels run more smoothly.
 
+## Follow line and the new phone page (6 December 2026)
+
+The next change was reviewed the same way **before** anything was loaded: a Follow
+line mode, and a redesigned phone page. It is on the `follow-line` branch.
+**It has not been loaded onto the car.** [009](009-follow-line-and-new-page.md) says
+what it is and how to try it.
+
+### Round 1
+
+Three finders (one each for the car program, the module program and the page) raised
+**59** points. The referee ruled **31 real**, 5 more true but about the tests and
+documents, and 23 false alarms.
+
+| Severity | Count |
+|---|---|
+| Critical | 1 |
+| Medium | 6 |
+| Low | 24 |
+
+**The critical one:** the red STOP could be held back. The change added "stop Follow
+line" as a second urgent request, and the page retried the first urgent request up to
+60 times before sending the next. A failing "stop Follow line" could delay a STOP by
+7 to 50 seconds. Fixed: STOP always goes to the front and cuts short whatever is in
+flight.
+
+**The medium ones, and what was done:**
+
+| Found | Fix |
+|---|---|
+| Follow line never looked at the distance sensor. | Under 20 cm in front the wheels stop at once, avoid brake on or off. Not clear after 1 s: the run ends. Blind for 0.6 s: the run ends. |
+| A right-angle corner ended the run as "line lost". | The car remembers which side the line went. |
+| A red "Stopped." stayed up while a child was driving again. | Pressing an arrow clears it. |
+| "Stopped." was shown when the car was not answering the module. | "STOP not confirmed: use the car's switch." |
+| "Could not reach the car" stayed red for good. | It clears when the car answers again. |
+| Held sideways on a narrow phone, the page was wider than the screen. | The layout shrinks to fit. |
+
+Among the low ones: Follow line now warns with three beeps over three seconds like
+self-driving (it had one beep); a failed sensor read holds the wheels instead of
+making the car spin; and the car now says why a run ended.
+
+### Round 2
+
+A finder went over the fixes and raised **19** points. **12 real**: nothing
+critical, 2 medium, 10 low (3 of them about the tests).
+
+| Found | Fix |
+|---|---|
+| The round-1 STOP fix made STOP about 300 ms late when a setting was in flight. | STOP is the very next request, with no pause. |
+| Round 1 made the car stand still on all-dark, so every crossing ended the run. | All four probes dark: straight on at 20 %, no turn, for at most 0.3 s. |
+
+One low ruling was done only in part, and the record says so (R7 in
+[review/follow-line-2-review.md](review/follow-line-2-review.md)). Round 2 also asked
+for the module's new code to be run, not only read. It now runs on a computer.
+
+### The final check
+
+A separate check then looked only for side effects of the round-2 fixes and found
+**3 low** ones: a flicker case at a table edge that could let the car creep on,
+"Braking" not shown while the brake held a following car, and a light or trim change
+lost when a STOP cut it short. All three fixed.
+
+**Ruling: passed for a bench trial.** No critical or medium point open. **Not
+loaded.** One point was left for the bench on purpose (A20): whether 0.3 s of
+all-dark is long enough for a crossing and short enough for a table edge. Only the
+car can answer that.
+
+### What was tested, and on what
+
+| Test | Result | It proves |
+|---|---|---|
+| Both programs build | Yes | They build. |
+| The page in headless Chromium against a pretend module (`tools/page-tests/`) | 624 checks, 0 failed | What the page sends and shows. Not Safari, not a phone. |
+| The car program against a pretend bus and clock (`tools/host-sim/`) | 114 checks, 0 failed | What the car program decides. Not the sensors, not the wheels. |
+| The module's decision code on a computer (`tools/host-sim/`) | 33 checks, 0 failed | What the module decides. Not its tasks, web server or Wi-Fi. |
+| Anything on the car, a real phone, or Safari | **Not done** | |
+
+The line sensor's address and bit order come from Hiwonder's lesson material and have
+not been confirmed on this car. Every hardware check is listed in
+[005](005-safety-and-testing.md), section E, marked NOT DONE YET.
+
+The papers: [review/follow-line-1-review.md](review/follow-line-1-review.md),
+[review/follow-line-2-review.md](review/follow-line-2-review.md),
+[review/follow-line-3-final-check.md](review/follow-line-3-final-check.md).
+
 ## What the review did not do
 
 It read code. It did not drive the car. Everything it could not prove from the code

@@ -10,6 +10,11 @@ driven by hand, it only moves while somebody is holding a button.
 
 *The drive page. (Shown on a computer with example readings.)*
 
+> **The `follow-line` branch is not on the car yet.** It adds a Follow line button
+> and a redesigned phone page. It has been reviewed and tested on a computer, but it
+> has not been loaded or tried on the car. `main` is what is on the car. See
+> [docs/009](docs/009-follow-line-and-new-page.md).
+
 It was built in three days in December 2026 at a secondary school in Seychelles.
 Children are around this car, so most of the work went into stopping, not going.
 
@@ -90,7 +95,7 @@ has every command and number.
 | `control_panel/` | A control panel that runs on a Mac and drives the car over USB. The first way we drove it. |
 | `ble_bridge/` | A small Mac app that links the control panel to the car's Bluetooth module. |
 | `backup/` | The script that puts the module's original firmware back. |
-| `tools/` | Three small scripts: two for talking to the boards over USB, one for uploads that hang. |
+| `tools/` | Three small scripts: two for talking to the boards over USB, one for uploads that hang. On the `follow-line` branch also `page-tests/` and `host-sim/`: tests that run on a computer, without the car. |
 | `docs/` | Everything written down. Start below. |
 
 ## The documents
@@ -105,6 +110,7 @@ has every command and number.
 | [006 Troubleshooting](docs/006-troubleshooting.md) | Fix something that is not working. |
 | [007 Roadmap](docs/007-roadmap.md) | See what is next and what is still open. |
 | [008 Review record](docs/008-review-record.md) | See what the code review found and what was done about it. |
+| [009 Follow line and the new page](docs/009-follow-line-and-new-page.md) | Try the `follow-line` branch: what it adds, what was tested and what was not. **Not on the car yet.** |
 
 If you want to keep building on this, read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 It is one page.
