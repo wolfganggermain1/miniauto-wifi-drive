@@ -30,6 +30,23 @@
  *   for 5 seconds (page closed, out of range, locked) or after this module restarts;
  *   started by hand on the car it runs as before.
  *   (Rules added after the skool review of 5 Dec 2026.)
+ * - LINE-FOLLOW (added on the line-follow branch, not yet tried on the car): the page's
+ *   "Follow line" button. /l?on=1 hands the car L|1 under the same rules as "start
+ *   self-driving" (fresh for 0.6 s only, refused after a STOP, while another phone drives,
+ *   or when the car is not answering); /l?on=0 hands it L|0 three times; the red STOP ends
+ *   it too. The car reports the state in flag bits 6-7 (JSON "line": 0 off, 1 following,
+ *   2 stopped: sensor not found, 3 stopped: line lost). While the car is following and no
+ *   phone has been in touch for 5 seconds, it is told to stop.
+ *   Review fixes (6 Dec 2026): the car also sends a 3-byte 'Y' write (why follow line stopped,
+ *   and whether the run was started over the link): JSON "why" (0 none / on a command, 1 end of
+ *   the line, 2 something in the way, 3 battery low, 4 line sensor, 5 line lost, 6 distance sensor
+ *   gives nothing, 7 three minutes up, 8 link lost) and "lrun" (follow-line runs seen so far, so
+ *   the page can tell a new run from an old code). The 5-second rule now applies only to a run
+ *   started over the link (B2; if no 'Y' write has arrived for a second it applies to every run,
+ *   as before). "drv":1 = another phone is driving (C6). A stop of either mode also cancels a
+ *   waiting start of the other (B1). MON 1 shows line= and why= (B15).
+ *   Review 2 (6 Dec 2026): JSON "boot" = a random number chosen at every start of this module,
+ *   so the page can tell a restart from many STOP presses (R11).
  *
  * Commands over USB (115200 baud, one per line):
  *   LOOK L | LOOK R | LOOK U | LOOK D | LOOK C   point the eyes
@@ -377,6 +394,10 @@ static uint8_t stopRepeats = 0;     // the red STOP's wheel stop is handed over 
 static uint8_t autoOffLeft = 0;     // "stop self-driving" still to hand over (three times, in case one is lost)
 static bool autoOnWaiting = false;  // "start self-driving": once, and only while fresh
 static uint32_t autoOnAt = 0;
+// LINE-FOLLOW: the same two for "follow line" (L|0 three times, L|1 once and only while fresh)
+static uint8_t lineOffLeft = 0;
+static bool lineOnWaiting = false;
+static uint32_t lineOnAt = 0;
 enum { SLOT_AVOID, SLOT_LIGHT, SLOT_GRIP, SLOT_TRIM, SLOT_USB, SLOTS };  // settings: the latest value of each wins
 static char slotCmd[SLOTS][CMD_MAX + 1];
 static bool slotWaiting[SLOTS];
@@ -414,6 +435,7 @@ static void autoOff() {  // stop self-driving; also cancels a start that has not
   portENTER_CRITICAL(&linkMux);
   autoOffLeft = 3;
   autoOnWaiting = false;
+  lineOnWaiting = false;  // LINE-FOLLOW review fix B1: any stop cancels a waiting start of either mode
   portEXIT_CRITICAL(&linkMux);
 }
 
@@ -421,8 +443,27 @@ static void autoOn() {
   portENTER_CRITICAL(&linkMux);
   autoOnWaiting = true;
   autoOnAt = millis();
+  lineOnWaiting = false;  // LINE-FOLLOW: only one kind of start can be waiting
   portEXIT_CRITICAL(&linkMux);
 }
+
+// ---- LINE-FOLLOW: begin ----
+static void lineOff() {  // stop follow line; also cancels a start that has not been handed over yet
+  portENTER_CRITICAL(&linkMux);
+  lineOffLeft = 3;
+  lineOnWaiting = false;
+  autoOnWaiting = false;  // review fix B1: any stop cancels a waiting start of either mode
+  portEXIT_CRITICAL(&linkMux);
+}
+
+static void lineOn() {
+  portENTER_CRITICAL(&linkMux);
+  lineOnWaiting = true;
+  lineOnAt = millis();
+  autoOnWaiting = false;  // only one kind of start can be waiting
+  portEXIT_CRITICAL(&linkMux);
+}
+// ---- LINE-FOLLOW: end ----
 
 static void setSlot(uint8_t slot, const char *cmd) {
   portENTER_CRITICAL(&linkMux);
@@ -433,7 +474,8 @@ static void setSlot(uint8_t slot, const char *cmd) {
 }
 
 // The car asks for a command (I2C read). Answer with one waiting command or with nothing.
-// Order: a wheel stop, "stop self-driving", a fresh "go", a fresh "start self-driving", a fresh setting.
+// Order: a wheel stop, "stop self-driving", "stop follow line", a fresh "go", a fresh "start self-driving",
+// a fresh "start follow line", a fresh setting. (LINE-FOLLOW review fix B12: L|0 and L|1 added to this list.)
 // The answer is always LINK_LEN bytes and starts with 0xFF (all ones), so the data wire is
 // left free if the car gives up before the first byte. The car skips every byte above 0x7F.
 static void onCarAsks() {
@@ -451,6 +493,9 @@ static void onCarAsks() {
   } else if (autoOffLeft) {
     strcpy(cmd, "X|0");
     autoOffLeft--;
+  } else if (lineOffLeft) {  // LINE-FOLLOW: "stop follow line", ahead of any "go"
+    strcpy(cmd, "L|0");
+    lineOffLeft--;
   } else if (driveWaiting) {
     if (now - driveAt <= DRIVE_FRESH_MS) strcpy(cmd, driveCmd);
     driveWaiting = false;
@@ -458,6 +503,10 @@ static void onCarAsks() {
   if (!cmd[0] && autoOnWaiting) {
     if (now - autoOnAt <= START_FRESH_MS) strcpy(cmd, "X|1");
     autoOnWaiting = false;
+  }
+  if (!cmd[0] && lineOnWaiting) {  // LINE-FOLLOW: a fresh "start follow line"
+    if (now - lineOnAt <= START_FRESH_MS) strcpy(cmd, "L|1");
+    lineOnWaiting = false;
   }
   for (uint8_t i = 0; i < SLOTS && !cmd[0]; i++) {
     if (slotWaiting[i]) {
@@ -486,9 +535,17 @@ static void onCarAsks() {
 // What the car last reported. The car writes 7 bytes to us (I2C write):
 // 'T', distance mm (low, high), battery mV (low, high), flags (bit 0 = braking,
 // bits 1-3 = self-driving state 0..5, bit 4 = avoid brake on, bit 5 = self-driving
-// was started from the phone), straight-line trim.
+// was started from the phone, bits 6-7 = follow line: 0 off, 1 following, 2 stopped: sensor not found,
+// 3 stopped: line lost), straight-line trim. (LINE-FOLLOW review fix B13: bits 6-7 added here.)
 // (An older car program sends 6 bytes, without the trim: still accepted.)
+// LINE-FOLLOW review fix: a newer car program also writes 3 bytes 'Y', why follow line stopped (0-8),
+// 1 = the run was started over the link. An older module program ignores it (not 6 or 7 bytes).
 static int carMm = -1, carMv = -1, carBrake = 0, carAuto = -1, carAvoid = -1, carTrim = 99;  // 99 = not known
+static int carLine = 0;  // LINE-FOLLOW: flag bits 6-7: 0 off, 1 following, 2 stopped: sensor not found, 3 stopped: line lost
+static int carWhy = 0;   // LINE-FOLLOW review fix: from the 'Y' write: why follow line last stopped (the car keeps it 5 s)
+static bool carLineByLink = false, carYSeen = false;  // review fix B2: the run was started over the link; a 'Y' write has arrived
+static volatile uint32_t carYMs = 0;
+static volatile uint32_t lineRuns = 0;  // review fix C10: follow-line runs seen (each change of the code to 1)
 
 // Is a phone watching? Self-driving that was started from a phone must not run on with no
 // phone able to stop it (page closed, phone out of range or locked, or this module has
@@ -522,6 +579,17 @@ static void onCarTells(int) {
     carSeen = true;
     carReports = carReports + 1;
     if (((b[5] >> 5) & 1) && !phonePresent()) autoOff();  // started from a phone and no phone is watching: stop
+    int lineWas = carLine;
+    carLine = (b[5] >> 6) & 3;                       // LINE-FOLLOW (an older car program leaves these bits 0)
+    if (carLine == 1 && lineWas != 1) lineRuns = lineRuns + 1;  // review fix C10
+    // review fix B2: only a run started over the link needs a phone; without a recent 'Y' write it is not known, so every run does (as before)
+    bool yFresh = carYSeen && millis() - carYMs < 1000;
+    if (carLine == 1 && (!yFresh || carLineByLink) && !phonePresent()) lineOff();  // LINE-FOLLOW: following and no phone is watching: stop
+  } else if (n == 3 && b[0] == 'Y') {  // LINE-FOLLOW review fix: why it stopped, and "started over the link"
+    carWhy = b[1];
+    carLineByLink = b[2] & 1;
+    carYMs = millis();
+    carYSeen = true;
   }
   inLinkCallback = false;
 }
@@ -615,6 +683,7 @@ enum { GO_OK = 0, GO_OTHER_PHONE = 1, GO_STOPPED = 2, GO_NO_CAR = 3, GO_LATE = 4
 struct Phone { uint32_t ip; uint64_t seq; uint32_t seqMs; };
 static Phone phones[4];
 static uint32_t haltGen = 1;                 // goes up with every red STOP
+static uint32_t bootId = 0;                  // LINE-FOLLOW review 2 fix R11: random, new on every start: the page tells a restart by it
 static uint32_t driverIp = 0, driverMs = 0;  // the phone that is driving, and when it last said "go"
 
 static uint32_t clientIp(httpd_req_t *r) {
@@ -678,14 +747,17 @@ static bool mayStop(httpd_req_t *r, uint32_t ip) {
 }
 
 static esp_err_t sendStatus(httpd_req_t *r, int deny) {
-  char j[320];
+  char j[352];  // LINE-FOLLOW: was 320, room for "line" (and "why", "lrun", "drv", "boot": at most 251 characters, review 2 host test)
   phoneHere();
   int n = snprintf(j, sizeof(j),
                    "{\"mm\":%d,\"mv\":%d,\"brake\":%d,\"auto\":%d,\"age\":%ld,\"link\":%d,\"max\":%d,\"maxturn\":%d,"
-                   "\"avoid\":%d,\"trim\":%d,\"photo\":%lu,\"fails\":%lu,\"snap\":%d,\"halt\":%lu,\"deny\":%d}",
+                   "\"avoid\":%d,\"trim\":%d,\"photo\":%lu,\"fails\":%lu,\"snap\":%d,\"halt\":%lu,\"deny\":%d,\"line\":%d,"
+                   "\"why\":%d,\"lrun\":%lu,\"drv\":%d,\"boot\":%lu}",
                    carMm, carMv, carBrake, carAuto, readingAge(), linkAlive() ? 1 : 0, MAX_SPEED, MAX_TURN, carAvoid,
                    carTrim, (unsigned long)photoCount, (unsigned long)photoFails, (photoWanted || photoBusy) ? 1 : 0,
-                   (unsigned long)haltGen, deny);
+                   (unsigned long)haltGen, deny, carLine,  // LINE-FOLLOW: "line" added at the end
+                   carWhy, (unsigned long)lineRuns, otherPhoneDriving(clientIp(r)) ? 1 : 0,  // review fixes: "why", "lrun", "drv" (C6) added at the end
+                   (unsigned long)bootId);  // review 2 fix R11: "boot", new on every start of this module
   if (n >= (int)sizeof(j)) n = sizeof(j) - 1;
   httpd_resp_set_type(r, "application/json");
   httpd_resp_set_hdr(r, "Cache-Control", "no-store");
@@ -753,6 +825,7 @@ static esp_err_t onStop(httpd_req_t *r) {
   driverIp = 0;
   setMotion("M|90|0|0", true, 2);  // handed to the car three times
   autoOff();
+  lineOff();  // LINE-FOLLOW (the wheel stop above already ends it on the car; this cancels a waiting start too)
   eyesFollow(90, 0, 0);
   return sendStatus(r, GO_OK);
 }
@@ -778,6 +851,32 @@ static esp_err_t onAuto(httpd_req_t *r) {  // /x?on=1&n=number&h=stop count star
     deny = GO_NO_CAR;  // never keep a "start" for a car that is not there
   } else {
     autoOn();
+  }
+  return sendStatus(r, deny);
+}
+
+// LINE-FOLLOW: /l?on=1&n=number&h=stop count starts follow line, /l?on=0 stops it. Same rules as onAuto().
+static esp_err_t onLine(httpd_req_t *r) {
+  phoneHere();
+  int on = 0, h = 0, deny = GO_OK;
+  uint32_t ip = clientIp(r);
+  bool ordered = inOrder(r, ip);
+  if (!qInt(r, "on", &on) || !on) {
+    lineOff();  // a stop needs no permission
+  } else if (!ordered) {
+    deny = GO_LATE;
+  } else if (!qInt(r, "h", &h)) {
+    deny = GO_BAD;
+  } else if ((uint32_t)h != haltGen) {
+    deny = GO_STOPPED;
+  } else if (!ip) {
+    deny = GO_BAD;
+  } else if (otherPhoneDriving(ip)) {
+    deny = GO_OTHER_PHONE;
+  } else if (!carJustAsked()) {
+    deny = GO_NO_CAR;  // never keep a "start" for a car that is not there
+  } else {
+    lineOn();
   }
   return sendStatus(r, deny);
 }
@@ -909,6 +1008,7 @@ static void wifiInit() {
   addPage(control, "/w", onWheel);
   addPage(control, "/stop", onStop);
   addPage(control, "/x", onAuto);
+  addPage(control, "/l", onLine);  // LINE-FOLLOW (11 of the 12 handler places are now used)
   addPage(control, "/a", onAvoid);
   addPage(control, "/c", onLight);
   addPage(control, "/g", onGrip);
@@ -956,16 +1056,17 @@ static void handle(String cmd) {
     takePhoto(true);
   } else if (cmd == "STATUS") {
     uint32_t asked = carAskedMs;
-    Serial.printf("STATUS wifi=%d phones=%d i2c=%d car_asked=%lu last_ask_ms=%ld sent=%lu reports=%lu mm=%d mv=%d brake=%d auto=%d avoid=%d trim=%d photos=%lu stop_count=%lu phone_watching=%d report_age_ms=%ld\n",
+    Serial.printf("STATUS wifi=%d phones=%d i2c=%d car_asked=%lu last_ask_ms=%ld sent=%lu reports=%lu mm=%d mv=%d brake=%d auto=%d avoid=%d trim=%d photos=%lu stop_count=%lu phone_watching=%d report_age_ms=%ld line=%d why=%d\n",
                   wifiOn ? 1 : 0, wifiOn ? WiFi.softAPgetStationNum() : 0, linkOk ? 1 : 0, (unsigned long)carAsked,
                   carAsked ? (long)(millis() - asked) : -1L, (unsigned long)cmdsSent, (unsigned long)carReports, carMm, carMv,
-                  carBrake, carAuto, carAvoid, carTrim, (unsigned long)photoCount, (unsigned long)haltGen, phonePresent() ? 1 : 0, readingAge());
+                  carBrake, carAuto, carAvoid, carTrim, (unsigned long)photoCount, (unsigned long)haltGen, phonePresent() ? 1 : 0, readingAge(),
+                  carLine, carWhy);  // LINE-FOLLOW: line= added at the end (review fix: why= too)
   } else if (cmd.startsWith("MON ")) {
     monitorCar = cmd.charAt(4) == '1';
     Serial.println(monitorCar ? "OK MON on" : "OK MON off");
   } else if (cmd.startsWith("CAR ")) {  // one command to the car; driving goes through DRIVE so the limits apply
     String c = cmd.substring(4);
-    bool ok = c.length() && c.length() <= CMD_MAX && strchr("CGABX", c.charAt(0));
+    bool ok = c.length() && c.length() <= CMD_MAX && strchr("CGABXL", c.charAt(0));  // LINE-FOLLOW: L added
     for (size_t i = 0; ok && i < c.length(); i++) {
       char ch = c.charAt(i);
       if (ch < 32 || ch > 126 || ch == '$') ok = false;  // one command only: no second command hidden behind a '$'
@@ -975,6 +1076,9 @@ static void handle(String cmd) {
       if (c == "X|0") { autoOff(); Serial.println("OK CAR"); }
       else if (c == "X|1") { phoneHere(); autoOn(); Serial.println("OK CAR (stops after 5 s unless a phone has the page open)"); }
       else if (c.charAt(0) == 'X') Serial.println("ERROR CAR");  // only X|1 and X|0 exist
+      else if (c == "L|0") { lineOff(); Serial.println("OK CAR"); }  // LINE-FOLLOW
+      else if (c == "L|1") { phoneHere(); lineOn(); Serial.println("OK CAR (stops after 5 s unless a phone has the page open)"); }
+      else if (c.charAt(0) == 'L') Serial.println("ERROR CAR");  // only L|1 and L|0 go through here
       else { setSlot(SLOT_USB, c.c_str()); Serial.println("OK CAR"); }
     }
   } else if (cmd.startsWith("DRIVE ")) {
@@ -1011,6 +1115,7 @@ void setup() {
   randomSeed(esp_random());
   jpgLock = xSemaphoreCreateMutex();
   haltGen = (esp_random() % 30000) + 1;
+  bootId = esp_random() % 1000000000UL;  // LINE-FOLLOW review 2 fix R11: a new number on every start (JSON "boot")
   linkInit();
   wifiInit();
   beep(660, 80);
@@ -1027,7 +1132,7 @@ void loop() {
   static uint32_t shownReports = 0;
   if (monitorCar && carReports != shownReports) {  // MON 1: show each new reading from the car
     shownReports = carReports;
-    Serial.printf("CAR> T %d %d %d auto=%d\n", carMm, carMv, carBrake, carAuto);
+    Serial.printf("CAR> T %d %d %d auto=%d line=%d why=%d\n", carMm, carMv, carBrake, carAuto, carLine, carWhy);  // review fix B15: line= why= added
   }
   bool btn = digitalRead(BTN_A) == LOW || digitalRead(BTN_B) == LOW;
   if (photoWanted) {  // asked for from the phone page
